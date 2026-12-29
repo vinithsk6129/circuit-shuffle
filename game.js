@@ -140,6 +140,11 @@
   let completionCount = 0;
   let showHint = true;
   let moveCount = 0;
+  let poweredCount = 0;
+  const GOAL_PATH_TILES = 7;
+  let elapsedRun = 0;
+  let frozenTime = null;
+  let score = 0;
   let needsPowerUpdate = false;
   const heldKeys = new Set();
 
@@ -224,6 +229,10 @@
     hasCredited = false;
     showHint = true;
     moveCount = 0;
+    poweredCount = 0;
+    elapsedRun = 0;
+    frozenTime = null;
+    score = 0;
     pointer.lastClick = null;
     needsPowerUpdate = false;
     computePower();
@@ -266,6 +275,15 @@
       if (circuitComplete && !hasCredited) {
       hasCredited = true;
       completionCount += 1;
+      frozenTime = elapsedRun;
+      score = Math.max(100, 300 - Math.max(0, moveCount - 2) * 25);
+    }
+
+    poweredCount = 0;
+    for (let r = 0; r < CONFIG.rows; r++) {
+      for (let c = 0; c < CONFIG.cols; c++) {
+        if (tiles[r][c].powered) poweredCount += 1;
+      }
     }
 
     syncObjectStates();
@@ -304,6 +322,15 @@
     if (circuitComplete && !hasCredited) {
       hasCredited = true;
       completionCount += 1;
+      frozenTime = elapsedRun;
+      score = Math.max(100, 300 - Math.max(0, moveCount - 2) * 25);
+    }
+
+    poweredCount = 0;
+    for (let r = 0; r < CONFIG.rows; r++) {
+      for (let c = 0; c < CONFIG.cols; c++) {
+        if (tiles[r][c].powered) poweredCount += 1;
+      }
     }
 
     syncObjectStates();
@@ -386,6 +413,15 @@
     if (circuitComplete && !hasCredited) {
       hasCredited = true;
       completionCount += 1;
+      frozenTime = elapsedRun;
+      score = Math.max(100, 300 - Math.max(0, moveCount - 2) * 25);
+    }
+
+    poweredCount = 0;
+    for (let r = 0; r < CONFIG.rows; r++) {
+      for (let c = 0; c < CONFIG.cols; c++) {
+        if (tiles[r][c].powered) poweredCount += 1;
+      }
     }
 
     syncObjectStates();
@@ -431,6 +467,15 @@
       if (circuitComplete && !hasCredited) {
       hasCredited = true;
       completionCount += 1;
+      frozenTime = elapsedRun;
+      score = Math.max(100, 300 - Math.max(0, moveCount - 2) * 25);
+    }
+
+    poweredCount = 0;
+    for (let r = 0; r < CONFIG.rows; r++) {
+      for (let c = 0; c < CONFIG.cols; c++) {
+        if (tiles[r][c].powered) poweredCount += 1;
+      }
     }
 
     syncObjectStates();
@@ -488,6 +533,9 @@
 
   function update(dt) {
     elapsed += dt;
+    if (!circuitComplete) {
+      elapsedRun += dt;
+    }
 
     // Level 1 mechanic: run reciprocal-edge flood fill inside update() when state changes
     if (needsPowerUpdate) {
@@ -810,8 +858,14 @@
     ctx.font = '400 12px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    const statusLabel = circuitComplete ? 'Completed' : 'Training — No time limit';
-    ctx.fillText(`${statusLabel}  |  Moves: ${moveCount}`, 20, footer.y + footer.h / 2);
+    const displaySec = Math.floor(frozenTime !== null ? frozenTime : elapsedRun);
+    const mm = String(Math.floor(displaySec / 60)).padStart(2, '0');
+    const ss = String(displaySec % 60).padStart(2, '0');
+    const progressText = `Powered: ${Math.min(poweredCount, GOAL_PATH_TILES)}/${GOAL_PATH_TILES}`;
+    const hudReadout = circuitComplete
+      ? `${progressText}  ·  Score: ${score}  ·  Time: ${mm}:${ss} (Frozen)`
+      : `${progressText}  ·  Moves: ${moveCount}  ·  Time: ${mm}:${ss}`;
+    ctx.fillText(hudReadout, 20, footer.y + footer.h / 2);
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#64748b';
