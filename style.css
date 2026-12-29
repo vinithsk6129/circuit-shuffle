@@ -31,15 +31,78 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
 }
 
 #gameCanvas {
   display: block;
-  max-width: 100%;
-  max-height: 100%;
   border-radius: 8px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
   background-color: #111827;
+  touch-action: none;
+  cursor: pointer;
+}
+
+/* Reserved overlay bar aligned with the top HUD region of the canvas */
+.hud-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 13%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2.5%;
+  pointer-events: none;
+}
+
+.hud-instructions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hud-title {
+  font-size: clamp(12px, 2vw, 20px);
+  font-weight: 700;
+  color: #38bdf8;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+}
+
+.hud-text {
+  font-size: clamp(9px, 1.3vw, 13px);
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-retry {
+  pointer-events: auto;
+  padding: clamp(4px, 0.8vw, 8px) clamp(10px, 1.6vw, 18px);
+  font-size: clamp(10px, 1.3vw, 14px);
+  font-weight: 600;
+  color: #0b0f17;
+  background-color: #38bdf8;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.hud-retry:hover {
+  background-color: #7dd3fc;
+}
+
+.hud-retry:active {
+  transform: scale(0.96);
+}
+
+.hud-retry:focus-visible {
+  outline: 2px solid #f8fafc;
+  outline-offset: 2px;
 }
