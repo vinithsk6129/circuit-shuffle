@@ -141,8 +141,8 @@
       powerRow: 0,
       exitRow: 3,
       movingBlockers: [
-        // Oscillating breaker sweeping column 3 across rows 1..2
-        { id: 'blocker-1', col: 3, minRow: 1, maxRow: 2, speed: 0.75, phase: 0 },
+        // Oscillating breaker sweeping column 3 across rows 1..2 (slow enough for one clean action)
+        { id: 'blocker-1', col: 3, minRow: 1, maxRow: 2, speed: 0.55, phase: 0 },
       ],
       blueprint: [
         [
@@ -956,6 +956,24 @@
       for (let c = 0; c < CONFIG.cols; c++) {
         drawTile(tiles[r][c]);
       }
+    }
+
+    // Draw moving blocker lanes (telegraph path before blocker moves)
+    for (const b of activeBlockers) {
+      const lx = LAYOUT.playfield.x + b.col * cellW + 4;
+      const ly = LAYOUT.playfield.y + b.minRow * cellH + 4;
+      const lw = cellW - 8;
+      const lh = (b.maxRow - b.minRow + 1) * cellH - 8;
+      ctx.save();
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.06)';
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 6]);
+      roundRect(lx, ly, lw, lh, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
     }
 
     // Draw moving blockers (Level 2+)
