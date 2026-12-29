@@ -11,8 +11,8 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: #dbeafe;
-  color: #0f172a;
+  background-color: #020b05;
+  color: #4ade80;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -39,7 +39,7 @@ body {
   display: block;
   border-radius: 8px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
-  background-color: #eff6ff;
+  background-color: #041409;
   touch-action: none;
   cursor: pointer;
 }
@@ -68,14 +68,14 @@ body {
 .hud-title {
   font-size: clamp(14px, 2.3vw, 22px);
   font-weight: 800;
-  color: #1d4ed8;
+  color: #4ade80;
   letter-spacing: 0.03em;
   line-height: 1.15;
 }
 
 .hud-text {
   font-size: clamp(9px, 1.3vw, 13px);
-  color: #1e3a8a;
+  color: #86efac;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -93,8 +93,8 @@ body {
   padding: clamp(4px, 0.8vw, 8px) clamp(10px, 1.6vw, 18px);
   font-size: clamp(10px, 1.3vw, 14px);
   font-weight: 600;
-  color: #ffffff;
-  background-color: #2563eb;
+  color: #020b05;
+  background-color: #22c55e;
   border: none;
   border-radius: 6px;
   cursor: pointer;
@@ -112,7 +112,7 @@ body {
 
 .hud-btn:hover,
 .hud-retry:hover {
-  background-color: #3b82f6;
+  background-color: #4ade80;
 }
 
 .hud-btn:active,
