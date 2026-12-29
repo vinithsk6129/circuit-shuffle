@@ -190,6 +190,10 @@
   const retryBtn = document.getElementById('retryBtn');
   const nextBtn = document.getElementById('nextBtn');
 
+  const prefersReducedMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
   let lastTime = 0;
   let elapsed = 0;
@@ -245,6 +249,7 @@
       state: initialState, // 'idle' | 'selected' | 'completed' | 'inactive'
       rot: bp.rot,
       displayAngle: (bp.rot * Math.PI) / 2,
+      shakeTimer: 0,
       powered: false,
       locked,
       hintTarget: Boolean(bp.hintTarget),
@@ -549,7 +554,13 @@
   function rotateCell(row, col) {
     if (row < 0 || row >= CONFIG.rows || col < 0 || col >= CONFIG.cols) return false;
     const tile = tiles[row][col];
-    if (tile.locked || tile.shape.type === 'empty') return false;
+    if (tile.locked || tile.shape.type === 'empty') {
+      // Distinct invalid-action cue (visual shake + red flash); collision shape stays aligned
+      if (tile.locked) {
+        tile.shakeTimer = prefersReducedMotion ? 0 : 0.25;
+      }
+      return false;
+    }
 
     selectedCell = { row, col };
     tile.rot = (tile.rot + 1) % 4;
@@ -685,11 +696,18 @@
     for (let r = 0; r < CONFIG.rows; r++) {
       for (let c = 0; c < CONFIG.cols; c++) {
         const tile = tiles[r][c];
+        if (tile.shakeTimer > 0) {
+          tile.shakeTimer = Math.max(0, tile.shakeTimer - dt);
+        }
         const targetAngle = (tile.rot * Math.PI) / 2;
-        let diff = targetAngle - tile.displayAngle;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        tile.displayAngle += diff * Math.min(1, speed * dt);
+        if (prefersReducedMotion) {
+          tile.displayAngle = targetAngle;
+        } else {
+          let diff = targetAngle - tile.displayAngle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          tile.displayAngle += diff * Math.min(1, speed * dt);
+        }
       }
     }
   }
@@ -750,12 +768,17 @@
       pointer.hoverCell.row === row &&
       pointer.hoverCell.col === col;
 
-    // Inactive hazard tile
+    // Inactive hazard tile (with visual-only invalid-action shake cue)
     if (tile.state === 'inactive') {
+      const shakeOffset =
+        tile.shakeTimer > 0 && !prefersReducedMotion
+          ? Math.sin(tile.shakeTimer * 50) * 4 * (tile.shakeTimer / 0.25)
+          : 0;
       ctx.save();
-      ctx.fillStyle = '#0c131c';
-      ctx.strokeStyle = 'rgba(100, 116, 139, 0.28)';
-      ctx.lineWidth = 1.5;
+      ctx.translate(shakeOffset, 0);
+      ctx.fillStyle = tile.shakeTimer > 0 ? 'rgba(239, 68, 68, 0.14)' : '#0c131c';
+      ctx.strokeStyle = tile.shakeTimer > 0 ? '#ef4444' : 'rgba(100, 116, 139, 0.28)';
+      ctx.lineWidth = tile.shakeTimer > 0 ? 2 : 1.5;
       roundRect(tx, ty, tw, th, tr);
       ctx.fill();
       ctx.stroke();
@@ -924,12 +947,18 @@
     ctx.lineTo(w, hud.h);
     ctx.stroke();
 
-    // Recessed playfield tray
+    // Recessed playfield tray (with clear success outline on completion)
     ctx.fillStyle = 'rgba(219, 234, 254, 0.65)';
     roundRect(playfield.x - 4, playfield.y - 4, playfield.w + 8, playfield.h + 8, 12);
     ctx.fill();
-    ctx.strokeStyle = circuitComplete ? '#16a34a' : '#60a5fa';
-    ctx.lineWidth = 2;
+    if (circuitComplete) {
+      const pulse = prefersReducedMotion ? 1 : 0.7 + 0.3 * Math.sin(elapsed * 6);
+      ctx.strokeStyle = `rgba(22, 163, 74, ${pulse})`;
+      ctx.lineWidth = 3.5;
+    } else {
+      ctx.strokeStyle = '#60a5fa';
+      ctx.lineWidth = 2;
+    }
     ctx.stroke();
 
     // Connecting lines from PWR and EXIT nodes
