@@ -86,63 +86,128 @@
     reset: { state: 'idle' },
   };
 
-  // Single-screen training blueprint:
-  // Path: (1,0) -> (1,1) -> (1,2) -> (2,2) -> (2,3) -> (2,4) -> (2,5)
-  const TRAINING_BLUEPRINT = [
-    [
-      { type: 'elbow', rot: 1 },
-      { type: 'straight', rot: 0 },
-      { type: 'hazard', rot: 0, label: 'BREAKER' },
-      { type: 'elbow', rot: 2 },
-      { type: 'straight', rot: 1 },
-      { type: 'elbow', rot: 2 },
-    ],
-    [
-      { type: 'straight', rot: 1, hintTarget: true }, // First interaction: rotate once to connect PWR
-      { type: 'straight', rot: 0 },
-      { type: 'elbow', rot: 1 }, // Connects Left (1,1) to Down (2,2)
-      { type: 'straight', rot: 1 },
-      { type: 'tee', rot: 2 },
-      { type: 'elbow', rot: 3 },
-    ],
-    [
-      { type: 'elbow', rot: 0 },
-      { type: 'hazard', rot: 0, label: 'FUSE' },
-      { type: 'elbow', rot: 3 }, // Connects Up (1,2) to Right (2,3)
-      { type: 'straight', rot: 0 },
-      { type: 'straight', rot: 1 }, // Rotated: click to connect horizontally
-      { type: 'straight', rot: 0 },
-    ],
-    [
-      { type: 'straight', rot: 0 },
-      { type: 'elbow', rot: 0 },
-      { type: 'straight', rot: 0 },
-      { type: 'elbow', rot: 3 },
-      { type: 'hazard', rot: 0, label: 'ARC' },
-      { type: 'elbow', rot: 3 },
-    ],
+  // Separate level configurations (Level 1 preserves original training setup)
+  const LEVELS = [
+    {
+      id: 1,
+      name: 'Level 1 — Training',
+      timeLimit: null, // No time pressure
+      goalPathTiles: 7,
+      parMoves: 2,
+      powerRow: 1,
+      exitRow: 2,
+      movingBlockers: [],
+      blueprint: [
+        [
+          { type: 'elbow', rot: 1 },
+          { type: 'straight', rot: 0 },
+          { type: 'hazard', rot: 0, label: 'BREAKER' },
+          { type: 'elbow', rot: 2 },
+          { type: 'straight', rot: 1 },
+          { type: 'elbow', rot: 2 },
+        ],
+        [
+          { type: 'straight', rot: 1, hintTarget: true },
+          { type: 'straight', rot: 0 },
+          { type: 'elbow', rot: 1 },
+          { type: 'straight', rot: 1 },
+          { type: 'tee', rot: 2 },
+          { type: 'elbow', rot: 3 },
+        ],
+        [
+          { type: 'elbow', rot: 0 },
+          { type: 'hazard', rot: 0, label: 'FUSE' },
+          { type: 'elbow', rot: 3 },
+          { type: 'straight', rot: 0 },
+          { type: 'straight', rot: 1 },
+          { type: 'straight', rot: 0 },
+        ],
+        [
+          { type: 'straight', rot: 0 },
+          { type: 'elbow', rot: 0 },
+          { type: 'straight', rot: 0 },
+          { type: 'elbow', rot: 3 },
+          { type: 'hazard', rot: 0, label: 'ARC' },
+          { type: 'elbow', rot: 3 },
+        ],
+      ],
+    },
+    {
+      id: 2,
+      name: 'Level 2 — Live Surge',
+      timeLimit: 45, // Tighter timing (countdown seconds)
+      goalPathTiles: 8,
+      parMoves: 4,
+      powerRow: 0,
+      exitRow: 3,
+      movingBlockers: [
+        // Oscillating breaker sweeping column 3 across rows 1..2
+        { id: 'blocker-1', col: 3, minRow: 1, maxRow: 2, speed: 0.75, phase: 0 },
+      ],
+      blueprint: [
+        [
+          { type: 'straight', rot: 1 }, // Rotate CW -> horizontal
+          { type: 'elbow', rot: 0 },    // Rotate CW -> Left+Down (rot 1)
+          { type: 'hazard', rot: 0, label: 'ARC' },
+          { type: 'straight', rot: 0 },
+          { type: 'elbow', rot: 2 },
+          { type: 'hazard', rot: 0, label: 'BREAKER' },
+        ],
+        [
+          { type: 'elbow', rot: 0 },
+          { type: 'elbow', rot: 3 },    // Up+Right (solved)
+          { type: 'straight', rot: 1 }, // Rotate CW -> horizontal
+          { type: 'elbow', rot: 1 },    // Left+Down (solved)
+          { type: 'straight', rot: 0 },
+          { type: 'elbow', rot: 2 },
+        ],
+        [
+          { type: 'hazard', rot: 0, label: 'FUSE' },
+          { type: 'straight', rot: 0 },
+          { type: 'elbow', rot: 0 },
+          { type: 'elbow', rot: 3 },    // Up+Right (solved)
+          { type: 'elbow', rot: 1 },    // Left+Down (solved)
+          { type: 'straight', rot: 0 },
+        ],
+        [
+          { type: 'straight', rot: 0 },
+          { type: 'elbow', rot: 2 },
+          { type: 'straight', rot: 0 },
+          { type: 'hazard', rot: 0, label: 'ARC' },
+          { type: 'elbow', rot: 2 },    // Rotate CW -> Up+Right (rot 3)
+          { type: 'straight', rot: 0 }, // Horizontal to EXIT (solved)
+        ],
+      ],
+    },
   ];
+
+  const TRAINING_BLUEPRINT = LEVELS[0].blueprint;
 
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
   const viewportEl = document.querySelector('.viewport');
   const container = canvas.parentElement;
   const retryBtn = document.getElementById('retryBtn');
+  const nextBtn = document.getElementById('nextBtn');
 
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
   let lastTime = 0;
   let elapsed = 0;
 
+  let currentLevelIndex = 0;
   let tiles = [];
+  let activeBlockers = [];
   let selectedCell = null;
   let circuitComplete = false;
+  let levelFailed = false;
+  let failureReason = '';
   let hasCredited = false;
   let completionCount = 0;
   let showHint = true;
   let moveCount = 0;
   let poweredCount = 0;
-  const GOAL_PATH_TILES = 7;
   let elapsedRun = 0;
+  let timeRemaining = null;
   let frozenTime = null;
   let score = 0;
   let needsPowerUpdate = false;
@@ -198,19 +263,42 @@
     return tile.bits;
   }
 
-  function initTrainingBoard() {
+  function updateTerminalPositions(level) {
+    powerSource.position.row = level.powerRow;
+    powerSource.position.y = LAYOUT.playfield.y + (level.powerRow + 0.5) * cellH;
+    exitNode.position.row = level.exitRow;
+    exitNode.position.y = LAYOUT.playfield.y + (level.exitRow + 0.5) * cellH;
+  }
+
+  function loadLevel(index) {
+    currentLevelIndex = Math.max(0, Math.min(LEVELS.length - 1, index));
+    const level = LEVELS[currentLevelIndex];
+    updateTerminalPositions(level);
+
     tiles = [];
     for (let r = 0; r < CONFIG.rows; r++) {
       const row = [];
       for (let c = 0; c < CONFIG.cols; c++) {
-        row.push(createTile(r, c, TRAINING_BLUEPRINT[r][c]));
+        row.push(createTile(r, c, level.blueprint[r][c]));
       }
       tiles.push(row);
     }
+
+    activeBlockers = level.movingBlockers.map((b) => ({
+      ...b,
+      currentRow: b.minRow,
+      t: b.phase,
+    }));
+
     resetBoard();
   }
 
+  function initTrainingBoard() {
+    loadLevel(0);
+  }
+
   function resetBoard() {
+    const level = LEVELS[currentLevelIndex];
     for (let r = 0; r < CONFIG.rows; r++) {
       for (let c = 0; c < CONFIG.cols; c++) {
         const tile = tiles[r][c];
@@ -222,19 +310,28 @@
         tile.hintTarget = tile.reset.hintTarget;
       }
     }
+    for (const b of activeBlockers) {
+      b.t = b.phase;
+      b.currentRow = b.minRow;
+    }
     powerSource.state = powerSource.reset.state;
     exitNode.state = exitNode.reset.state;
     selectedCell = null;
     circuitComplete = false;
+    levelFailed = false;
+    failureReason = '';
     hasCredited = false;
-    showHint = true;
+    showHint = currentLevelIndex === 0;
     moveCount = 0;
     poweredCount = 0;
     elapsedRun = 0;
+    timeRemaining = level.timeLimit;
     frozenTime = null;
     score = 0;
     pointer.lastClick = null;
     needsPowerUpdate = false;
+    heldKeys.clear();
+    if (nextBtn) nextBtn.hidden = true;
     computePower();
   }
 
@@ -275,8 +372,12 @@
       if (circuitComplete && !hasCredited) {
       hasCredited = true;
       completionCount += 1;
-      frozenTime = elapsedRun;
-      score = Math.max(100, 300 - Math.max(0, moveCount - 2) * 25);
+      const level = LEVELS[currentLevelIndex];
+      frozenTime = level.timeLimit !== null ? timeRemaining : elapsedRun;
+      score = Math.max(100, 300 - Math.max(0, moveCount - level.parMoves) * 25);
+      if (nextBtn && currentLevelIndex < LEVELS.length - 1) {
+        nextBtn.hidden = false;
+      }
     }
 
     poweredCount = 0;
@@ -311,7 +412,7 @@
         const nc = curr.position.col + dir.dc;
         if (nr < 0 || nr >= CONFIG.rows || nc < 0 || nc >= CONFIG.cols) continue;
         const next = tiles[nr][nc];
-        if (next.powered || next.locked) continue;
+        if (next.powered || next.locked || isBlockedByMover(nr, nc)) continue;
         if (getConnections(next) & dir.opp) {
           next.powered = true;
           queue.push(next);
@@ -322,8 +423,12 @@
     if (circuitComplete && !hasCredited) {
       hasCredited = true;
       completionCount += 1;
-      frozenTime = elapsedRun;
-      score = Math.max(100, 300 - Math.max(0, moveCount - 2) * 25);
+      const level = LEVELS[currentLevelIndex];
+      frozenTime = level.timeLimit !== null ? timeRemaining : elapsedRun;
+      score = Math.max(100, 300 - Math.max(0, moveCount - level.parMoves) * 25);
+      if (nextBtn && currentLevelIndex < LEVELS.length - 1) {
+        nextBtn.hidden = false;
+      }
     }
 
     poweredCount = 0;
@@ -413,8 +518,12 @@
     if (circuitComplete && !hasCredited) {
       hasCredited = true;
       completionCount += 1;
-      frozenTime = elapsedRun;
-      score = Math.max(100, 300 - Math.max(0, moveCount - 2) * 25);
+      const level = LEVELS[currentLevelIndex];
+      frozenTime = level.timeLimit !== null ? timeRemaining : elapsedRun;
+      score = Math.max(100, 300 - Math.max(0, moveCount - level.parMoves) * 25);
+      if (nextBtn && currentLevelIndex < LEVELS.length - 1) {
+        nextBtn.hidden = false;
+      }
     }
 
     poweredCount = 0;
@@ -467,8 +576,12 @@
       if (circuitComplete && !hasCredited) {
       hasCredited = true;
       completionCount += 1;
-      frozenTime = elapsedRun;
-      score = Math.max(100, 300 - Math.max(0, moveCount - 2) * 25);
+      const level = LEVELS[currentLevelIndex];
+      frozenTime = level.timeLimit !== null ? timeRemaining : elapsedRun;
+      score = Math.max(100, 300 - Math.max(0, moveCount - level.parMoves) * 25);
+      if (nextBtn && currentLevelIndex < LEVELS.length - 1) {
+        nextBtn.hidden = false;
+      }
     }
 
     poweredCount = 0;
@@ -531,10 +644,35 @@
     pointer.hoverCell = null;
   }
 
+  function isBlockedByMover(row, col) {
+    return activeBlockers.some((b) => b.col === col && Math.round(b.currentRow) === row);
+  }
+
   function update(dt) {
     elapsed += dt;
-    if (!circuitComplete) {
+    if (!circuitComplete && !levelFailed) {
       elapsedRun += dt;
+
+      // Update Level 2+ moving blockers
+      for (const b of activeBlockers) {
+        b.t += dt * b.speed;
+        const wave = 0.5 + 0.5 * Math.sin(b.t * Math.PI);
+        const prevRow = Math.round(b.currentRow);
+        b.currentRow = b.minRow + wave * (b.maxRow - b.minRow);
+        if (Math.round(b.currentRow) !== prevRow) {
+          needsPowerUpdate = true;
+        }
+      }
+
+      // Countdown timer when level has a timeLimit
+      if (timeRemaining !== null) {
+        timeRemaining = Math.max(0, timeRemaining - dt);
+        if (timeRemaining === 0) {
+          levelFailed = true;
+          failureReason = 'Time expired before power reached EXIT.';
+          heldKeys.clear();
+        }
+      }
     }
 
     // Level 1 mechanic: run reciprocal-edge flood fill inside update() when state changes
@@ -820,27 +958,54 @@
       }
     }
 
+    // Draw moving blockers (Level 2+)
+    for (const b of activeBlockers) {
+      const bx = LAYOUT.playfield.x + b.col * cellW + 10;
+      const by = LAYOUT.playfield.y + b.currentRow * cellH + 10;
+      const bw = cellW - 20;
+      const bh = cellH - 20;
+      ctx.save();
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.28)';
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2.5;
+      roundRect(bx, by, bw, bh, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fecaca';
+      ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('BLOCKER', bx + bw / 2, by + bh / 2);
+      ctx.restore();
+    }
+
     drawNode(powerSource, 'PWR', '#fbbf24', '#4ade80');
     drawNode(exitNode, 'EXIT', '#22c55e', '#4ade80');
 
-    if (circuitComplete) {
+    if (circuitComplete || levelFailed) {
       ctx.save();
-      const bw = 320;
+      const bw = 380;
       const bh = 38;
       const bx = (w - bw) / 2;
       const by = playfield.y + playfield.h - bh - 12;
-      ctx.fillStyle = 'rgba(20, 83, 45, 0.92)';
-      ctx.strokeStyle = '#4ade80';
+      ctx.fillStyle = levelFailed ? 'rgba(127, 29, 29, 0.92)' : 'rgba(20, 83, 45, 0.92)';
+      ctx.strokeStyle = levelFailed ? '#f87171' : '#4ade80';
       ctx.lineWidth = 2;
       roundRect(bx, by, bw, bh, 19);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#dcfce7';
+      ctx.fillStyle = levelFailed ? '#fee2e2' : '#dcfce7';
       ctx.font = '700 13px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('Success: power reached EXIT! Retry or R to reset.', w / 2, by + bh / 2 + 0.5);
+      const msg = levelFailed
+        ? `${failureReason} Press R or Retry.`
+        : currentLevelIndex < LEVELS.length - 1
+        ? 'Success: power reached EXIT! Click Next Level or Retry.'
+        : 'Level 2 Complete! Power reached EXIT. Retry or R to replay.';
+      ctx.fillText(msg, w / 2, by + bh / 2 + 0.5);
       ctx.restore();
     }
 
@@ -858,13 +1023,22 @@
     ctx.font = '400 12px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    const displaySec = Math.floor(frozenTime !== null ? frozenTime : elapsedRun);
+    const level = LEVELS[currentLevelIndex];
+    const displayVal = frozenTime !== null
+      ? frozenTime
+      : level.timeLimit !== null
+      ? timeRemaining
+      : elapsedRun;
+    const displaySec = Math.ceil(displayVal);
     const mm = String(Math.floor(displaySec / 60)).padStart(2, '0');
     const ss = String(displaySec % 60).padStart(2, '0');
-    const progressText = `Powered: ${Math.min(poweredCount, GOAL_PATH_TILES)}/${GOAL_PATH_TILES}`;
+    const timeLabel = level.timeLimit !== null ? 'Left' : 'Time';
+    const progressText = `L${level.id}  ·  Powered: ${Math.min(poweredCount, level.goalPathTiles)}/${level.goalPathTiles}`;
     const hudReadout = circuitComplete
-      ? `${progressText}  ·  Score: ${score}  ·  Time: ${mm}:${ss} (Frozen)`
-      : `${progressText}  ·  Moves: ${moveCount}  ·  Time: ${mm}:${ss}`;
+      ? `${progressText}  ·  Score: ${score}  ·  ${timeLabel}: ${mm}:${ss} (Frozen)`
+      : levelFailed
+      ? `${progressText}  ·  Time Expired`
+      : `${progressText}  ·  Moves: ${moveCount}  ·  ${timeLabel}: ${mm}:${ss}`;
     ctx.fillText(hudReadout, 20, footer.y + footer.h / 2);
 
     ctx.textAlign = 'center';
@@ -901,6 +1075,13 @@
   canvas.addEventListener('pointerleave', handlePointerLeave);
   if (retryBtn) {
     retryBtn.addEventListener('click', resetBoard);
+  }
+  if (nextBtn) {
+    nextBtn.addEventListener('click', () => {
+      if (currentLevelIndex < LEVELS.length - 1) {
+        loadLevel(currentLevelIndex + 1);
+      }
+    });
   }
 
   window.__circuitShuffle = {

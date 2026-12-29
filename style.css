@@ -81,6 +81,13 @@ body {
   text-overflow: ellipsis;
 }
 
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-btn,
 .hud-retry {
   pointer-events: auto;
   padding: clamp(4px, 0.8vw, 8px) clamp(10px, 1.6vw, 18px);
@@ -94,14 +101,26 @@ body {
   transition: background-color 0.15s ease, transform 0.1s ease;
 }
 
+.hud-next {
+  background-color: #22c55e;
+  color: #052e16;
+}
+
+.hud-next:hover {
+  background-color: #4ade80;
+}
+
+.hud-btn:hover,
 .hud-retry:hover {
   background-color: #7dd3fc;
 }
 
+.hud-btn:active,
 .hud-retry:active {
   transform: scale(0.96);
 }
 
+.hud-btn:focus-visible,
 .hud-retry:focus-visible {
   outline: 2px solid #f8fafc;
   outline-offset: 2px;
