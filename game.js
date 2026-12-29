@@ -138,6 +138,7 @@
   let circuitComplete = false;
   let showHint = true;
   let moveCount = 0;
+  let needsPowerUpdate = false;
   const heldKeys = new Set();
 
   const pointer = {
@@ -221,6 +222,7 @@
     showHint = true;
     moveCount = 0;
     pointer.lastClick = null;
+    needsPowerUpdate = false;
     computePower();
   }
 
@@ -395,7 +397,7 @@
       showHint = false;
     }
 
-    computePower();
+    needsPowerUpdate = true;
     return true;
   }
 
@@ -460,6 +462,13 @@
 
   function update(dt) {
     elapsed += dt;
+
+    // Level 1 mechanic: run reciprocal-edge flood fill inside update() when state changes
+    if (needsPowerUpdate) {
+      needsPowerUpdate = false;
+      computePower();
+    }
+
     const speed = 16;
     for (let r = 0; r < CONFIG.rows; r++) {
       for (let c = 0; c < CONFIG.cols; c++) {
