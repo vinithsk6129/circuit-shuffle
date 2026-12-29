@@ -696,13 +696,13 @@
 
   function drawBackground(w, h) {
     const grad = ctx.createRadialGradient(w * 0.5, h * 0.5, 60, w * 0.5, h * 0.5, w * 0.72);
-    grad.addColorStop(0, '#0f1c26');
-    grad.addColorStop(1, '#070e14');
+    grad.addColorStop(0, '#1f0d36');
+    grad.addColorStop(1, '#090312');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
     ctx.save();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.05)';
+    ctx.strokeStyle = 'rgba(217, 70, 239, 0.08)';
     ctx.lineWidth = 2;
     const traces = [
       [[0, 120], [50, 120], [70, 140], [70, 260]],
@@ -796,10 +796,10 @@
     ctx.fillStyle = isCompleted
       ? '#163024'
       : isSelected
-      ? '#1e324a'
+      ? '#3b1764'
       : tile.powered
-      ? '#1a2736'
-      : '#16202e';
+      ? '#2b1347'
+      : '#1c0f30';
     roundRect(tx, ty, tw, th, tr);
     ctx.fill();
 
@@ -810,12 +810,12 @@
     ctx.strokeStyle = isCompleted
       ? '#4ade80'
       : isSelected
-      ? '#e0f2fe'
+      ? '#fae8ff'
       : tile.powered
-      ? 'rgba(245, 158, 11, 0.8)'
+      ? 'rgba(244, 114, 182, 0.85)'
       : isHovered
-      ? 'rgba(56, 189, 248, 0.9)'
-      : 'rgba(148, 163, 184, 0.35)';
+      ? 'rgba(232, 121, 249, 0.95)'
+      : 'rgba(192, 132, 252, 0.35)';
     roundRect(tx, ty, tw, th, tr);
     ctx.stroke();
 
@@ -836,13 +836,13 @@
     const traceColor = isCompleted
       ? '#4ade80'
       : tile.powered
-      ? '#fbbf24'
+      ? '#f472b6'
       : isSelected
-      ? '#7dd3fc'
-      : '#38bdf8';
+      ? '#f0abfc'
+      : '#c084fc';
 
     if (tile.powered || isCompleted) {
-      ctx.shadowColor = isCompleted ? '#22c55e' : '#f59e0b';
+      ctx.shadowColor = isCompleted ? '#22c55e' : '#e879f9';
       ctx.shadowBlur = 12;
     }
 
@@ -863,7 +863,7 @@
 
     ctx.beginPath();
     ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
-    ctx.fillStyle = isCompleted ? '#22c55e' : tile.powered ? '#f59e0b' : '#0ea5e9';
+    ctx.fillStyle = isCompleted ? '#22c55e' : tile.powered ? '#e879f9' : '#9333ea';
     ctx.fill();
 
     ctx.restore();
@@ -915,9 +915,9 @@
     drawBackground(w, h);
 
     // Reserved HUD bar
-    ctx.fillStyle = 'rgba(7, 14, 20, 0.92)';
+    ctx.fillStyle = 'rgba(13, 6, 24, 0.94)';
     ctx.fillRect(hud.x, hud.y, hud.w, hud.h);
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.22)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, hud.h);
@@ -925,10 +925,10 @@
     ctx.stroke();
 
     // Recessed playfield tray
-    ctx.fillStyle = 'rgba(9, 17, 26, 0.85)';
+    ctx.fillStyle = 'rgba(15, 7, 29, 0.88)';
     roundRect(playfield.x - 4, playfield.y - 4, playfield.w + 8, playfield.h + 8, 12);
     ctx.fill();
-    ctx.strokeStyle = circuitComplete ? 'rgba(34, 197, 94, 0.65)' : 'rgba(56, 189, 248, 0.25)';
+    ctx.strokeStyle = circuitComplete ? 'rgba(34, 197, 94, 0.65)' : 'rgba(217, 70, 239, 0.35)';
     ctx.lineWidth = 2;
     ctx.stroke();
 
@@ -1028,9 +1028,9 @@
     }
 
     // Footer status strip
-    ctx.fillStyle = 'rgba(7, 14, 20, 0.92)';
+    ctx.fillStyle = 'rgba(13, 6, 24, 0.94)';
     ctx.fillRect(footer.x, footer.y, footer.w, footer.h);
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.22)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, footer.y);
