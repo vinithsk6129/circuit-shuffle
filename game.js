@@ -837,10 +837,10 @@
       ctx.stroke();
 
       ctx.fillStyle = '#dcfce7';
-      ctx.font = '700 14px system-ui, -apple-system, sans-serif';
+      ctx.font = '700 13px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('Power Connected! Click Retry to replay.', w / 2, by + bh / 2 + 0.5);
+      ctx.fillText('Success: power reached EXIT! Retry or R to reset.', w / 2, by + bh / 2 + 0.5);
       ctx.restore();
     }
 
