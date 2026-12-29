@@ -136,6 +136,8 @@
   let tiles = [];
   let selectedCell = null;
   let circuitComplete = false;
+  let hasCredited = false;
+  let completionCount = 0;
   let showHint = true;
   let moveCount = 0;
   let needsPowerUpdate = false;
@@ -219,6 +221,7 @@
     exitNode.state = exitNode.reset.state;
     selectedCell = null;
     circuitComplete = false;
+    hasCredited = false;
     showHint = true;
     moveCount = 0;
     pointer.lastClick = null;
@@ -260,7 +263,12 @@
     const start = tiles[powerSource.position.row][powerSource.position.col];
     const startBits = getConnections(start);
     if (!(startBits & BIT_LEFT)) {
-      syncObjectStates();
+      if (circuitComplete && !hasCredited) {
+      hasCredited = true;
+      completionCount += 1;
+    }
+
+    syncObjectStates();
       return;
     }
 
@@ -291,6 +299,11 @@
           queue.push(next);
         }
       }
+    }
+
+    if (circuitComplete && !hasCredited) {
+      hasCredited = true;
+      completionCount += 1;
     }
 
     syncObjectStates();
@@ -370,6 +383,11 @@
   function selectCell(row, col) {
     if (row < 0 || row >= CONFIG.rows || col < 0 || col >= CONFIG.cols) return;
     selectedCell = { row, col };
+    if (circuitComplete && !hasCredited) {
+      hasCredited = true;
+      completionCount += 1;
+    }
+
     syncObjectStates();
   }
 
@@ -410,7 +428,12 @@
     const cell = getCellAt(pos.x, pos.y);
     if (!cell) {
       selectedCell = null;
-      syncObjectStates();
+      if (circuitComplete && !hasCredited) {
+      hasCredited = true;
+      completionCount += 1;
+    }
+
+    syncObjectStates();
       return;
     }
 
@@ -444,6 +467,9 @@
     } else if (key === 'r') {
       event.preventDefault();
       resetBoard();
+    } else if (key === 'h') {
+      event.preventDefault();
+      showHint = true;
     }
   }
 
@@ -789,7 +815,7 @@
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#64748b';
-    ctx.fillText('Arrows/WASD: Select  ·  Space/Enter/Click: Rotate  ·  R: Retry', w / 2, footer.y + footer.h / 2);
+    ctx.fillText('Arrows/WASD: Select  ·  Space/Enter/Click: Rotate  ·  H: Hint  ·  R: Retry', w / 2, footer.y + footer.h / 2);
 
     ctx.textAlign = 'right';
     ctx.fillStyle = '#94a3b8';
@@ -832,7 +858,7 @@
     rotateCell,
     getLayout: () => LAYOUT,
     getObjects: () => ({ tiles, powerSource, exitNode }),
-    getState: () => ({ circuitComplete, showHint, moveCount, selectedCell, heldKeys: [...heldKeys] }),
+    getState: () => ({ circuitComplete, hasCredited, completionCount, showHint, moveCount, selectedCell, heldKeys: [...heldKeys] }),
   };
 
   initTrainingBoard();
