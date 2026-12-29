@@ -189,6 +189,78 @@
   const container = canvas.parentElement;
   const retryBtn = document.getElementById('retryBtn');
   const nextBtn = document.getElementById('nextBtn');
+  const muteBtn = document.getElementById('muteBtn');
+
+  let audioCtx = null;
+  let isMuted = false;
+
+  function ensureAudio() {
+    if (isMuted) return null;
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playCue(kind) {
+    if (isMuted) return;
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+
+    if (kind === 'rotate') {
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(680, now + 0.06);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    } else if (kind === 'warn') {
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(180, now);
+      osc.frequency.linearRampToValueAtTime(140, now + 0.12);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    } else if (kind === 'win') {
+      const notes = [523.25, 659.25, 783.99];
+      notes.forEach((freq, i) => {
+        const t = now + i * 0.09;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.1, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(t);
+        osc.stop(t + 0.23);
+      });
+    }
+  }
+
+  function toggleMute() {
+    isMuted = !isMuted;
+    if (muteBtn) {
+      muteBtn.textContent = isMuted ? 'Sound: Off' : 'Sound: On';
+      muteBtn.setAttribute('aria-pressed', String(isMuted));
+    }
+  }
 
   const prefersReducedMotion =
     typeof window.matchMedia === 'function' &&
@@ -380,6 +452,7 @@
       const level = LEVELS[currentLevelIndex];
       frozenTime = level.timeLimit !== null ? timeRemaining : elapsedRun;
       score = Math.max(100, 300 - Math.max(0, moveCount - level.parMoves) * 25);
+      playCue('win');
       if (nextBtn && currentLevelIndex < LEVELS.length - 1) {
         nextBtn.hidden = false;
       }
@@ -431,6 +504,7 @@
       const level = LEVELS[currentLevelIndex];
       frozenTime = level.timeLimit !== null ? timeRemaining : elapsedRun;
       score = Math.max(100, 300 - Math.max(0, moveCount - level.parMoves) * 25);
+      playCue('win');
       if (nextBtn && currentLevelIndex < LEVELS.length - 1) {
         nextBtn.hidden = false;
       }
@@ -526,6 +600,7 @@
       const level = LEVELS[currentLevelIndex];
       frozenTime = level.timeLimit !== null ? timeRemaining : elapsedRun;
       score = Math.max(100, 300 - Math.max(0, moveCount - level.parMoves) * 25);
+      playCue('win');
       if (nextBtn && currentLevelIndex < LEVELS.length - 1) {
         nextBtn.hidden = false;
       }
@@ -558,6 +633,7 @@
       // Distinct invalid-action cue (visual shake + red flash); collision shape stays aligned
       if (tile.locked) {
         tile.shakeTimer = prefersReducedMotion ? 0 : 0.25;
+        playCue('warn');
       }
       return false;
     }
@@ -566,6 +642,7 @@
     tile.rot = (tile.rot + 1) % 4;
     tile.bits = rotateBitsCW(tile.shape.baseBits, tile.rot);
     moveCount += 1;
+    playCue('rotate');
 
     if (showHint && (tile.hintTarget || moveCount > 0)) {
       showHint = false;
@@ -590,6 +667,7 @@
       const level = LEVELS[currentLevelIndex];
       frozenTime = level.timeLimit !== null ? timeRemaining : elapsedRun;
       score = Math.max(100, 300 - Math.max(0, moveCount - level.parMoves) * 25);
+      playCue('win');
       if (nextBtn && currentLevelIndex < LEVELS.length - 1) {
         nextBtn.hidden = false;
       }
@@ -639,6 +717,9 @@
     } else if (key === 'h') {
       event.preventDefault();
       showHint = true;
+    } else if (key === 'm') {
+      event.preventDefault();
+      toggleMute();
     }
   }
 
@@ -1120,6 +1201,9 @@
   canvas.addEventListener('pointermove', handlePointerMove);
   canvas.addEventListener('pointerdown', handlePointerDown);
   canvas.addEventListener('pointerleave', handlePointerLeave);
+  if (muteBtn) {
+    muteBtn.addEventListener('click', toggleMute);
+  }
   if (retryBtn) {
     retryBtn.addEventListener('click', resetBoard);
   }
