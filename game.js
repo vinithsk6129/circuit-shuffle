@@ -12,23 +12,33 @@
     rows: 4,
   };
 
-  // Direction bitmask: 0 = Up, 1 = Right, 2 = Down, 3 = Left
+  // Direction bit flags (4 connector bits per tile: Up, Right, Down, Left)
+  const BIT_UP = 1 << 0;    // 0b0001
+  const BIT_RIGHT = 1 << 1; // 0b0010
+  const BIT_DOWN = 1 << 2;  // 0b0100
+  const BIT_LEFT = 1 << 3;  // 0b1000
+
   const DIRS = [
-    { dr: -1, dc: 0, opp: 2 }, // Up
-    { dr: 0, dc: 1, opp: 3 },  // Right
-    { dr: 1, dc: 0, opp: 0 },  // Down
-    { dr: 0, dc: -1, opp: 1 }, // Left
+    { bit: BIT_UP, dr: -1, dc: 0, opp: BIT_DOWN },
+    { bit: BIT_RIGHT, dr: 0, dc: 1, opp: BIT_LEFT },
+    { bit: BIT_DOWN, dr: 1, dc: 0, opp: BIT_UP },
+    { bit: BIT_LEFT, dr: 0, dc: -1, opp: BIT_RIGHT },
   ];
 
-  // Tile connection masks at rotation = 0
-  const TILE_MASKS = {
-    straight: [0, 1, 0, 1], // horizontal (Left-Right)
-    elbow: [0, 1, 1, 0],    // Right-Down
-    tee: [1, 1, 1, 0],      // Up-Right-Down
-    cross: [1, 1, 1, 1],    // all 4
-    empty: [0, 0, 0, 0],
-    hazard: [0, 0, 0, 0],   // inactive later hazard (offline breaker)
+  // Tile 4-bit connector masks at rotation = 0
+  const TILE_BITS = {
+    straight: BIT_RIGHT | BIT_LEFT,                // 0b1010 (horizontal)
+    elbow: BIT_RIGHT | BIT_DOWN,                   // 0b0110 (Right-Down)
+    tee: BIT_UP | BIT_RIGHT | BIT_DOWN,            // 0b0111 (Up-Right-Down)
+    cross: BIT_UP | BIT_RIGHT | BIT_DOWN | BIT_LEFT, // 0b1111 (all 4)
+    empty: 0,
+    hazard: 0,
   };
+
+  function rotateBitsCW(bits, steps) {
+    const s = ((steps % 4) + 4) % 4;
+    return ((bits << s) | (bits >> (4 - s))) & 0x0f;
+  }
 
   const LAYOUT = {
     hud: { x: 0, y: 0, w: CONFIG.logicalWidth, h: CONFIG.hudHeight },
@@ -128,6 +138,7 @@
   let circuitComplete = false;
   let showHint = true;
   let moveCount = 0;
+  const heldKeys = new Set();
 
   const pointer = {
     x: CONFIG.logicalWidth / 2,
@@ -155,8 +166,9 @@
         height,
         radius: 10,
         type: bp.type,
-        mask: [...(TILE_MASKS[bp.type] || TILE_MASKS.empty)],
+        baseBits: TILE_BITS[bp.type] || 0,
       },
+      bits: rotateBitsCW(TILE_BITS[bp.type] || 0, bp.rot),
       state: initialState, // 'idle' | 'selected' | 'completed' | 'inactive'
       rot: bp.rot,
       displayAngle: (bp.rot * Math.PI) / 2,
@@ -166,6 +178,7 @@
       label: bp.label || '',
       reset: {
         rot: bp.rot,
+        bits: rotateBitsCW(TILE_BITS[bp.type] || 0, bp.rot),
         state: initialState,
         powered: false,
         hintTarget: Boolean(bp.hintTarget),
@@ -173,15 +186,8 @@
     };
   }
 
-  function getConnections(tile, rotOverride) {
-    const base = tile.shape.mask;
-    const rot = ((rotOverride !== undefined ? rotOverride : tile.rot) % 4 + 4) % 4;
-    return [
-      base[(0 - rot + 4) % 4],
-      base[(1 - rot + 4) % 4],
-      base[(2 - rot + 4) % 4],
-      base[(3 - rot + 4) % 4],
-    ];
+  function getConnections(tile) {
+    return tile.bits;
   }
 
   function initTrainingBoard() {
@@ -201,6 +207,7 @@
       for (let c = 0; c < CONFIG.cols; c++) {
         const tile = tiles[r][c];
         tile.rot = tile.reset.rot;
+        tile.bits = tile.reset.bits;
         tile.displayAngle = (tile.reset.rot * Math.PI) / 2;
         tile.state = tile.reset.state;
         tile.powered = tile.reset.powered;
@@ -249,8 +256,8 @@
     circuitComplete = false;
 
     const start = tiles[powerSource.position.row][powerSource.position.col];
-    const startConn = getConnections(start);
-    if (!startConn[3]) {
+    const startBits = getConnections(start);
+    if (!(startBits & BIT_LEFT)) {
       syncObjectStates();
       return;
     }
@@ -260,25 +267,24 @@
 
     while (queue.length > 0) {
       const curr = queue.shift();
-      const conn = getConnections(curr);
+      const currBits = getConnections(curr);
 
       if (
         curr.position.row === exitNode.position.row &&
         curr.position.col === exitNode.position.col &&
-        conn[1]
+        (currBits & BIT_RIGHT)
       ) {
         circuitComplete = true;
       }
 
-      for (let d = 0; d < 4; d++) {
-        if (!conn[d]) continue;
-        const nr = curr.position.row + DIRS[d].dr;
-        const nc = curr.position.col + DIRS[d].dc;
+      for (const dir of DIRS) {
+        if (!(currBits & dir.bit)) continue;
+        const nr = curr.position.row + dir.dr;
+        const nc = curr.position.col + dir.dc;
         if (nr < 0 || nr >= CONFIG.rows || nc < 0 || nc >= CONFIG.cols) continue;
         const next = tiles[nr][nc];
         if (next.powered || next.locked) continue;
-        const nextConn = getConnections(next);
-        if (nextConn[DIRS[d].opp]) {
+        if (getConnections(next) & dir.opp) {
           next.powered = true;
           queue.push(next);
         }
@@ -358,6 +364,41 @@
     pointer.hoverCell = getCellAt(pos.x, pos.y);
   }
 
+  // Shared game actions used by both pointer and keyboard input
+  function selectCell(row, col) {
+    if (row < 0 || row >= CONFIG.rows || col < 0 || col >= CONFIG.cols) return;
+    selectedCell = { row, col };
+    syncObjectStates();
+  }
+
+  function moveSelection(dr, dc) {
+    if (!selectedCell) {
+      selectCell(powerSource.position.row, powerSource.position.col);
+      return;
+    }
+    const nr = (selectedCell.row + dr + CONFIG.rows) % CONFIG.rows;
+    const nc = (selectedCell.col + dc + CONFIG.cols) % CONFIG.cols;
+    selectCell(nr, nc);
+  }
+
+  function rotateCell(row, col) {
+    if (row < 0 || row >= CONFIG.rows || col < 0 || col >= CONFIG.cols) return false;
+    const tile = tiles[row][col];
+    if (tile.locked || tile.shape.type === 'empty') return false;
+
+    selectedCell = { row, col };
+    tile.rot = (tile.rot + 1) % 4;
+    tile.bits = rotateBitsCW(tile.shape.baseBits, tile.rot);
+    moveCount += 1;
+
+    if (showHint && (tile.hintTarget || moveCount > 0)) {
+      showHint = false;
+    }
+
+    computePower();
+    return true;
+  }
+
   function handlePointerDown(event) {
     const pos = mapPointerToLogical(event.clientX, event.clientY);
     pointer.x = pos.x;
@@ -371,18 +412,45 @@
       return;
     }
 
-    const tile = tiles[cell.row][cell.col];
-    if (tile.locked || tile.shape.type === 'empty') return;
+    rotateCell(cell.row, cell.col);
+  }
 
-    selectedCell = { row: cell.row, col: cell.col };
-    tile.rot = (tile.rot + 1) % 4;
-    moveCount += 1;
+  function handleKeyDown(event) {
+    const key = event.key.toLowerCase();
+    if (event.repeat) return;
 
-    if (showHint && (tile.hintTarget || moveCount > 0)) {
-      showHint = false;
+    heldKeys.add(key);
+
+    if (key === 'arrowup' || key === 'w') {
+      event.preventDefault();
+      moveSelection(-1, 0);
+    } else if (key === 'arrowdown' || key === 's') {
+      event.preventDefault();
+      moveSelection(1, 0);
+    } else if (key === 'arrowleft' || key === 'a') {
+      event.preventDefault();
+      moveSelection(0, -1);
+    } else if (key === 'arrowright' || key === 'd') {
+      event.preventDefault();
+      moveSelection(0, 1);
+    } else if (key === ' ' || key === 'enter') {
+      event.preventDefault();
+      if (!selectedCell) {
+        selectCell(powerSource.position.row, powerSource.position.col);
+      }
+      rotateCell(selectedCell.row, selectedCell.col);
+    } else if (key === 'r') {
+      event.preventDefault();
+      resetBoard();
     }
+  }
 
-    computePower();
+  function handleKeyUp(event) {
+    heldKeys.delete(event.key.toLowerCase());
+  }
+
+  function handleBlur() {
+    heldKeys.clear();
   }
 
   function handlePointerLeave() {
@@ -455,7 +523,7 @@
 
   function drawTile(tile) {
     const { x: tx, y: ty, cx, cy, row, col } = tile.position;
-    const { width: tw, height: th, radius: tr, mask } = tile.shape;
+    const { width: tw, height: th, radius: tr, baseBits } = tile.shape;
     const isHovered =
       pointer.hoverCell &&
       pointer.hoverCell.row === row &&
@@ -561,10 +629,10 @@
     ctx.lineWidth = 8;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    if (mask[0]) { ctx.moveTo(0, 0); ctx.lineTo(0, -armY); }
-    if (mask[1]) { ctx.moveTo(0, 0); ctx.lineTo(armX, 0); }
-    if (mask[2]) { ctx.moveTo(0, 0); ctx.lineTo(0, armY); }
-    if (mask[3]) { ctx.moveTo(0, 0); ctx.lineTo(-armX, 0); }
+    if (baseBits & BIT_UP) { ctx.moveTo(0, 0); ctx.lineTo(0, -armY); }
+    if (baseBits & BIT_RIGHT) { ctx.moveTo(0, 0); ctx.lineTo(armX, 0); }
+    if (baseBits & BIT_DOWN) { ctx.moveTo(0, 0); ctx.lineTo(0, armY); }
+    if (baseBits & BIT_LEFT) { ctx.moveTo(0, 0); ctx.lineTo(-armX, 0); }
     ctx.stroke();
 
     ctx.shadowBlur = 0;
@@ -710,7 +778,12 @@
     const statusLabel = circuitComplete ? 'Completed' : 'Training — No time limit';
     ctx.fillText(`${statusLabel}  |  Moves: ${moveCount}`, 20, footer.y + footer.h / 2);
 
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#64748b';
+    ctx.fillText('Arrows/WASD: Select  ·  Space/Enter/Click: Rotate  ·  R: Retry', w / 2, footer.y + footer.h / 2);
+
     ctx.textAlign = 'right';
+    ctx.fillStyle = '#94a3b8';
     ctx.fillText(
       pointer.inside
         ? `(${Math.round(pointer.x)}, ${Math.round(pointer.y)})  |  ${w} × ${h}`
@@ -731,6 +804,9 @@
   }
 
   window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('keydown', handleKeyDown);
+  window.addEventListener('keyup', handleKeyUp);
+  window.addEventListener('blur', handleBlur);
   canvas.addEventListener('pointermove', handlePointerMove);
   canvas.addEventListener('pointerdown', handlePointerDown);
   canvas.addEventListener('pointerleave', handlePointerLeave);
@@ -743,9 +819,11 @@
     logicalHeight: CONFIG.logicalHeight,
     mapPointerToLogical,
     resetBoard,
+    selectCell,
+    rotateCell,
     getLayout: () => LAYOUT,
     getObjects: () => ({ tiles, powerSource, exitNode }),
-    getState: () => ({ circuitComplete, showHint, moveCount, selectedCell }),
+    getState: () => ({ circuitComplete, showHint, moveCount, selectedCell, heldKeys: [...heldKeys] }),
   };
 
   initTrainingBoard();
