@@ -189,6 +189,7 @@
   const container = canvas.parentElement;
   const retryBtn = document.getElementById('retryBtn');
   const nextBtn = document.getElementById('nextBtn');
+  const playAgainBtn = document.getElementById('playAgainBtn');
   const muteBtn = document.getElementById('muteBtn');
 
   let audioCtx = null;
@@ -409,6 +410,7 @@
     needsPowerUpdate = false;
     heldKeys.clear();
     if (nextBtn) nextBtn.hidden = true;
+    if (playAgainBtn) playAgainBtn.hidden = true;
     computePower();
   }
 
@@ -455,6 +457,9 @@
       playCue('win');
       if (nextBtn && currentLevelIndex < LEVELS.length - 1) {
         nextBtn.hidden = false;
+      }
+      if (playAgainBtn && currentLevelIndex === LEVELS.length - 1) {
+        playAgainBtn.hidden = false;
       }
     }
 
@@ -507,6 +512,9 @@
       playCue('win');
       if (nextBtn && currentLevelIndex < LEVELS.length - 1) {
         nextBtn.hidden = false;
+      }
+      if (playAgainBtn && currentLevelIndex === LEVELS.length - 1) {
+        playAgainBtn.hidden = false;
       }
     }
 
@@ -604,6 +612,9 @@
       if (nextBtn && currentLevelIndex < LEVELS.length - 1) {
         nextBtn.hidden = false;
       }
+      if (playAgainBtn && currentLevelIndex === LEVELS.length - 1) {
+        playAgainBtn.hidden = false;
+      }
     }
 
     poweredCount = 0;
@@ -670,6 +681,9 @@
       playCue('win');
       if (nextBtn && currentLevelIndex < LEVELS.length - 1) {
         nextBtn.hidden = false;
+      }
+      if (playAgainBtn && currentLevelIndex === LEVELS.length - 1) {
+        playAgainBtn.hidden = false;
       }
     }
 
@@ -763,6 +777,7 @@
           levelFailed = true;
           failureReason = 'Time expired before power reached EXIT.';
           heldKeys.clear();
+          if (playAgainBtn) playAgainBtn.hidden = false;
         }
       }
     }
@@ -1212,6 +1227,11 @@
       if (currentLevelIndex < LEVELS.length - 1) {
         loadLevel(currentLevelIndex + 1);
       }
+    });
+  }
+  if (playAgainBtn) {
+    playAgainBtn.addEventListener('click', () => {
+      loadLevel(0);
     });
   }
 
