@@ -1190,13 +1190,7 @@
 
     ctx.textAlign = 'right';
     ctx.fillStyle = '#94a3b8';
-    ctx.fillText(
-      pointer.inside
-        ? `(${Math.round(pointer.x)}, ${Math.round(pointer.y)})  |  ${w} × ${h}`
-        : `${w} × ${h}`,
-      w - 20,
-      footer.y + footer.h / 2
-    );
+    ctx.fillText(`${w} × ${h}`, w - 20, footer.y + footer.h / 2);
   }
 
   function loop(timestamp) {
